@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dsd2flac-gui"
-version = "1.0"
+dynamic = ["version"]
 description = "Convert DSF and DFF (DSD) recordings to FLAC, with a Windows window"
 requires-python = ">=3.10"
 dependencies = [
@@ -20,6 +20,9 @@ build = ["pyinstaller>=6.0"]
 [project.gui-scripts]
 DSD2FLAC = "main:run"
 
+[tool.setuptools.dynamic]
+version = { attr = "version.__version__" }
+
 [tool.setuptools]
 package-dir = { "" = "src" }
-py-modules = ["main", "gui", "converter", "dsd_reader", "original_taps"]
+py-modules = ["main", "gui", "converter", "dsd_reader", "original_taps", "version"]

@@ -21,3 +21,17 @@ jobs:
         with:
           name: DSD2FLAC
           path: dist/DSD2FLAC.exe
+
+  release:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: DSD2FLAC
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: DSD2FLAC.exe

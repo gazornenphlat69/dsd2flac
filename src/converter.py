@@ -286,6 +286,10 @@ def _write_dop(info, out, progress, cancel, chunk_bytes) -> None:
         bits = np.unpackbits(chunk, axis=1, bitorder=order)
         bits = bits[:, : info.bits_per_channel - bits_done]
         bits_done += bits.shape[1]
+        short = (-bits.shape[1]) % 8
+        if short:  # the last byte of a DSF is partly past the end: fill it with idle bits
+            idle_bits = np.unpackbits(np.full((info.channels, 1), idle, np.uint8), axis=1, bitorder=order)
+            bits = np.concatenate([bits, idle_bits[:, :short]], axis=1)
         # DoP carries the bits most-significant first, two bytes per output sample.
         dop = np.packbits(bits, axis=1)
         if dop.shape[1] % 2:

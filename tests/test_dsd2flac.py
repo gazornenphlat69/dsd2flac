@@ -3,6 +3,7 @@
 Run from the app folder:  python -m unittest discover -s tests
 """
 
+import json
 import os
 import shutil
 import struct
@@ -324,6 +325,30 @@ class DsdConverterTests(unittest.TestCase):
         self.assertEqual(got.shape[0], length)
         np.testing.assert_array_equal(got[:pre], 0)                      # mono: 1-D array
         np.testing.assert_array_equal(got[pre:] >> 8, expected.astype(np.int64))
+
+    def test_dsf_sample_count_must_match_data(self):
+        path = self._out_copy("count.dsf")
+        write_dsf(path, self.bits[:, :800])
+        with open(path, "r+b") as f:
+            f.seek(64)  # sample count, in the format block
+            f.write(struct.pack("<Q", 10 ** 7))
+        with self.assertRaises(DsdFileError):
+            read_info(path)
+
+    def test_command_line_converts_a_file(self):
+        import main as cli
+        path = self._out_copy("cli.dsf")
+        write_dsf(path, tone_bits(0.05, 440.0))
+        out_dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, out_dir, True)
+        self.assertEqual(cli._convert([path, "--out-dir", out_dir]), 0)
+        self.assertTrue(os.path.exists(os.path.join(out_dir, "cli.flac")))
+
+    def test_package_json_has_the_same_version(self):
+        from version import __version__
+        path = os.path.join(os.path.dirname(__file__), "..", "package.json")
+        with open(path, encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["version"], __version__)
 
 
 try:

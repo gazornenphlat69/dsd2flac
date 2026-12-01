@@ -71,6 +71,12 @@ def _read_dsf_info(f, path: str) -> DsdInfo:
     if dhead[:4] != b"data":
         raise DsdFileError("The DSF file has no audio data block.")
     (data_size,) = struct.unpack("<Q", dhead[4:12])
+    # Audio is stored in whole blocks of block_size bytes per channel. A header whose
+    # sample count does not fit its data block is refused, not padded out with zeros.
+    bytes_per_channel = -(-sample_count // 8)
+    blocks = -(-bytes_per_channel // block_size)
+    if data_size - 12 != blocks * block_size * channels:
+        raise DsdFileError("The DSF sample count does not match the size of its audio data.")
     return DsdInfo(
         path=path, kind="DSF", dsd_rate=rate, channels=channels,
         bits_per_channel=sample_count, data_offset=f.tell(),
@@ -107,6 +113,8 @@ def _read_dff_info(f, path: str) -> DsdInfo:
         raise DsdFileError("The DFF file is missing its properties or audio.")
     if rate <= 0 or channels < 1 or data_size <= 0:
         raise DsdFileError("The DFF properties or audio have impossible values.")
+    if data_size % channels:
+        raise DsdFileError("The DFF audio size is not a whole number of samples for its channel count.")
     bits_per_channel = (data_size // channels) * 8
     if bits_per_channel <= 0:
         raise DsdFileError("The DFF file has no audio samples.")

@@ -2,6 +2,8 @@
 
 A Windows app that converts DSF and DFF recordings (DSD, Direct Stream Digital) to FLAC. It has a simple window, so you don't need a command line.
 
+![The DSD to FLAC window](docs/screenshots/window-final.png)
+
 It is a Python port of the original Linux `dsf2flac` converter. The conversion follows that program's rules, and the filter tables are copied from it. Output has been checked against the original on test tones; see [MECHANICS.md](MECHANICS.md) for every rule and where it comes from.
 
 ## Features
@@ -16,12 +18,18 @@ It is a Python port of the original Linux `dsf2flac` converter. The conversion f
 
 ## Use it
 
-Download `DSD2FLAC.exe` from the latest successful run on the repository's **Actions** tab (the `DSD2FLAC` artifact), or build it yourself (see below). Then run it.
+Download `DSD2FLAC.exe` from the repository's **Releases** page, or build it yourself (see below). Then run it.
 
 1. Click **Add files…** and choose one or more `.dsf` or `.dff` files, or drag them onto the list.
 2. Choose the sample rate, bit depth and volume. The defaults match the original: 88.2 kHz, 24-bit, +4 dB.
 3. Optionally set **Save to** to a folder. Leave it blank to save beside each source file.
 4. Click **Convert**.
+
+Command line (no window):
+
+    DSD2FLAC.exe --convert [options] FILE...
+
+Run `DSD2FLAC.exe --convert --help` for the options. The exe is a window program, so its console output may not show in a terminal; `python src/main.py --convert ...` prints to the console.
 
 Options:
 - **No dither** rounds plainly instead of adding a little noise first.
@@ -31,8 +39,9 @@ Notes and limits:
 - **20-bit output is a 24-bit FLAC file.** The FLAC writer used here cannot store 20 bits, so the low four bits are empty. The sound is the same, but the file reports 24-bit.
 - **PCM rate combinations:** DSD64 input works at 88.2, 176.4 and 352.8 kHz. DSD128 at 352.8 kHz is untested. DSD128 at 88.2 kHz is refused. DSD256 converts only at 352.8 kHz.
 - **DoP** works only for DSD64 (output 176.4 kHz) and DSD128 (output 352.8 kHz). DSD256 is not supported in DoP mode.
-- **DST-compressed DFF files are refused** with a message. The original can read them.
-- The last ~11.6 ms of each recording is kept. The original drops it.
+- **DST-compressed DFF files are refused** with a message. The original has DST chunk readers, but whether it decodes DST was not checked here.
+- **In DoP mode the last ~11.6 ms is kept; the original drops it.** In PCM mode the output length matches the original exactly.
+- **Windows only, by design.** The window and the build use Windows-only calls, and the build and CI run on Windows.
 
 ## Build it
 
@@ -70,7 +79,8 @@ Not verified:
 
 | Path | What it is |
 |---|---|
-| `src/main.py` | Starts the window |
+| `src/main.py` | Starts the window, or converts from the command line with `--convert` |
+| `src/version.py` | The version number |
 | `src/gui.py` | The window |
 | `src/converter.py` | The conversion: filter, dither, rounding, FLAC writing, tags |
 | `src/dsd_reader.py` | Reads DSF and DFF headers and audio |
@@ -92,4 +102,4 @@ Not verified:
 
 ## License
 
-No license has been chosen yet.
+MIT License. See [LICENSE](LICENSE).

@@ -1,6 +1,6 @@
 # How the original dsf2flac converter works
 
-Everything here was read from the original converter, `dsf2flac` (Linux x86_64 program, sha256 `6d725a815398…`), with its function code from the Deep engine (Ghidra 12.1.4, `native_function_pseudocode`) and its constants and tables from the binary's bytes. Every PCM rule was then checked against the original's output on a generated test tone (`checks/ref/`). Addresses are in the original binary.
+Everything here was read from the original converter, `dsf2flac` (Linux x86_64 program; its full SHA-256 and where it came from are not recorded here, and the binary is not in this repository, so `tools/extract_taps.py` cannot be re-run and the tables in `src/original_taps.py` are the source of truth), with its function code from the Deep engine (Ghidra 12.1.4, `native_function_pseudocode`) and its constants and tables from the binary's bytes. Every PCM rule was then checked against the original's output on a generated test tone (`checks/ref/`). Addresses are in the original binary.
 
 The pseudo-C is Ghidra's reconstruction, not the original source. Where a rule rests on the output rather than on the code alone, it says so.
 
@@ -57,7 +57,7 @@ These were fixed by comparing with the original's output, since the code only hi
 
 - The file starts with `preroll = floor((32768 - taps) / factor)` zero samples. 32768 bits is 4096 bytes, the reader's pre-roll buffer.
 - Output `m` (after the zeros) is the sum above with the newest bit at `7 + factor*m`. The offset 7 is the same for all three rates.
-- Total length: `floor((bits - taps) / factor) + 1` samples. The original writes exactly this many, so the **last ~4096 bytes (≈11.6 ms) of audio are not written** (see section 5).
+- Total length: `floor((bits - taps) / factor) + 1` samples. The original writes exactly this many, so the **last ~4096 bytes (≈11.6 ms) of audio are not written by the original**. In PCM mode this converter uses the same length, so it drops the tail too. In DoP mode it keeps the tail (see section 5).
 
 Checked: 88200 Hz 24-bit with +4 dB; 88200 Hz 16-bit with +4 dB; 88200 Hz 24-bit with 0 dB; 176400 Hz 24-bit; 352800 Hz 24-bit. Each matched sample for sample (0 differing samples) with dither off.
 
@@ -67,6 +67,7 @@ Checked: 88200 Hz 24-bit with +4 dB; 88200 Hz 16-bit with +4 dB; 88200 Hz 24-bit
 
 - Channels, bits per sample (the chosen bit depth), sample rate, compression level **5** (the setting call with 5).
 - Total-samples estimate from the length above.
+- Compression level: libsndfile's default. soundfile 0.14 does not let this program set or read it (`compression_level` is read-only and returns None), so the level and padding are not controlled here.
 - One PADDING block of 2048 bytes (`FLAC__metadata_object_new(1)`, length 0x800).
 - ID3 tags as Vorbis comments (section 4).
 - Blocks of 1024 frames while there is at least that much, then the remainder.
@@ -83,6 +84,7 @@ Not confirmed: which setting the call with value 1 at slot 0x20 is (verify or st
 - Markers: `odd_marker` at 0x81f0e0 is 0x05 on the first frame; `even_marker` at 0x81f0d0 is 0xFA (stored as 0xFFFA0000). They alternate every frame. Checked against the output.
 - Lead-in: 2048 frames (4096 bytes) of idle before the audio. Idle is 0x69 bit-reversed for DSF, so the DSF lead-in bytes are 0x96 (checked). For DFF the lead-in should be 0x69 (not checked; no DFF reference yet).
 - Length: the original writes `floor(bits/16) + 1` frames, so it drops the last 2047 frames of audio. This converter keeps them (section 5).
+- The last partial byte of a DSF is filled with idle bits, not zeros.
 - Checked against the original for DSF input: every frame matches except the original's final frame.
 
 ## 4. Tags
@@ -101,7 +103,8 @@ No genre and no album artist.
 
 ## 5. Differences this converter keeps on purpose
 
-- **The last ~11.6 ms of audio.** The original drops it. Keeping it is a deliberate change: it is data loss, not a rule to copy.
+- **The last ~11.6 ms of audio, in DoP mode only.** The original drops it. This converter keeps it in DoP mode, on purpose. Dropping audio is data loss, not a rule to copy, so DoP output is not byte-identical to the original's for this reason. In PCM mode the output length matches the original exactly, so the tail is dropped there too.
+- **DSF headers whose sample count does not match the audio block size are refused.** Whether the original accepts them was not tested.
 - **Overwriting.** The original overwrites an existing `.flac`; this converter writes `name (2).flac` instead.
 - **20-bit.** The original writes a real 20-bit FLAC. The audio library here can only write 16 or 24 bits, so 20-bit output is a 24-bit FLAC with the low 4 bits empty. This is also unchecked: the audio library cannot read the original's 20-bit file, so its values could not be compared.
 - **Dither.** The original uses C `rand()` from a fixed start, so its dither sequence is fixed. This converter uses the same triangular distribution from a random generator, so the dither noise differs from the original even though its size and shape match.

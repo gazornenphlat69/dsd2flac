@@ -19,7 +19,7 @@ except Exception:  # not installed, or its Tk extension is missing
     DND_FILES = TkinterDnD = None
 
 APP_TITLE = "DSD to FLAC"
-VERSION = "1.0"
+from version import __version__ as VERSION
 
 RATE_LABELS = ("88.2 kHz", "176.4 kHz", "352.8 kHz")       # same order as SAMPLE_RATES
 BIT_CHOICES = (24, 20, 16)
@@ -357,17 +357,36 @@ class App(tk.Tk):
             out_dir=out_dir,
         )
 
+    def _fits(self, path: str, settings: Settings) -> bool:
+        try:
+            info = read_info(path)
+        except (DsdFileError, OSError):
+            return False
+        pcm_rates, dop_ok = supported_outputs(info.dsd_rate)
+        return dop_ok if settings.dop else settings.sample_rate in pcm_rates
+
     def _start(self) -> None:
         if self._worker is not None and self._worker.is_alive():
             return
-        paths = [self._files[iid] for iid in self.tree.get_children()]
-        if not paths:
+        if not self.tree.get_children():
             messagebox.showinfo(APP_TITLE, "Add some DSF or DFF files first.")
             return
         try:
             settings = self._read_settings()
         except ValueError as err:
             messagebox.showerror(APP_TITLE, str(err))
+            return
+        # The rate or DoP setting may have changed since a file was added: check each again.
+        paths = []
+        for iid in self.tree.get_children():
+            path = self._files[iid]
+            if self._fits(path, settings):
+                paths.append(path)
+            else:
+                self._log(f"Not converted: {os.path.basename(path)} does not fit the current rate or DoP setting.")
+        if not paths:
+            messagebox.showinfo(APP_TITLE, "None of the files fit the current settings. "
+                                "Change the rate or DoP setting, or remove the files.")
             return
         self._stop.clear()
         self._set_busy(True)
@@ -465,4 +484,6 @@ class App(tk.Tk):
             if not messagebox.askyesno(APP_TITLE, "A conversion is still running. Stop it and quit?"):
                 return
             self._stop.set()
+            # Give the worker a moment to remove its partial file before the window goes.
+            self._worker.join(timeout=10)
         self.destroy()

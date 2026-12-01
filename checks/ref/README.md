@@ -11,8 +11,7 @@ Names: `ref-<rate>-<bits>-<tag>`. The rate and bits come from the file header. T
 | ref-88200-24-orig-s0.flac | 88200 | 24 | original output (the tag "s0" is not explained in the notes) |
 | ref-88200-24-original.flac | 88200 | 24 | original output |
 | ref-dop-original.flac | 176400 | 24 | original DoP output |
-| ref-176400-24-tone-2.flac | 176400 | 24 | does not match this converter's output from ref-tone.dsf; source not recorded |
-| ref-176400-24-tone-3.flac | 176400 | 24 | does not match this converter's output from ref-tone.dsf; source not recorded; length differs from the others |
-| ref-88200-24-tone-4.flac | 88200 | 24 | this converter's output: matches sample for sample at +4 dB, no dither |
-| ref-88200-24-tone.flac | 88200 | 24 | same as this converter's output with the polarity reversed (correlation -0.99) |
+| ref-88200-24-tone-4.flac | 88200 | 24 | an earlier output of this converter. The current code differs from it in 24 samples, around sample 1010 (cause not identified), so it is not an exact match for the current code |
 | ref-tone.dsf | DSD | 1 | DSD input for the tone |
+
+Removed because no source was recorded for them: `ref-176400-24-tone-2.flac`, `ref-176400-24-tone-3.flac` and `ref-88200-24-tone.flac`. They remain in the git history.
